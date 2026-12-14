@@ -40,4 +40,24 @@ const result=vm.runInContext(`
  const p=layout(g,mode);if(p.length!==n||p.some(([x,y])=>!Number.isFinite(x)||!Number.isFinite(y)))throw Error("Invalid layout");
  count+=g.plans.length;
  }return count;})()`,context);
+// Upload checker: every built-in witness and the bundled sample must pass; broken files must fail.
+const uploads=vm.runInContext(`
+(()=>{const ok=g=>{const r=checkCertificate(JSON.parse(JSON.stringify(g)));if(!r.graph)throw Error("Rejected valid certificate n="+g.n+": "+r.errors[0]);return r;};
+ for(const n of ORDERS)ok(WITNESSES[n]);
+ const roundTrip=checkCertificate(JSON.parse(certificateJSON(WITNESSES[8],"x")));if(!roundTrip.graph)throw Error("Export does not round-trip");
+ const bad=(label,mutate)=>{const g=JSON.parse(JSON.stringify(WITNESSES[8]));mutate(g);if(checkCertificate(g).graph)throw Error("Accepted broken certificate: "+label);};
+ bad("missing edge",g=>g.edges.pop());
+ bad("uninformed caller",g=>{g.plans[0][0]=[[1,0]];});
+ bad("double call",g=>{g.plans[0][1]=[[0,2],[0,4]];});
+ bad("recipient already informed",g=>{g.plans[0][1].push([1,0]);});
+ bad("incomplete",g=>{g.plans[0][2].pop();});
+ bad("too few plans",g=>g.plans.pop());
+ bad("out of range",g=>g.edges.push([0,8]));
+ bad("duplicate edge",g=>g.edges.push([1,0]));
+ bad("not an object",g=>{for(const k of Object.keys(g))delete g[k];});
+ return 1;})()`,context);
+const sample=JSON.parse(fs.readFileSync(new URL('./knodel-w4-20-certificate.json',import.meta.url),'utf8'));
+context.sample=sample;
+const sampleResult=vm.runInContext(`(()=>{const r=checkCertificate(sample);if(!r.graph||r.warnings.length)throw Error("Sample rejected");const g=r.graph;if(g.plans.some(p=>p.length!==target(g.n)))throw Error("Sample not optimal");return g.n+" vertices, "+g.edges.length+" edges";})()`,context);
+console.log(`Upload checker accepts all built-in certificates and the Knödel sample (${sampleResult}), and rejects 9 broken ones.`);
 console.log(`Verified ${Object.keys(witness).length} minimum graphs, ${Object.keys(witness).reduce((a,n)=>a+Number(n),0)} MBG source certificates, and ${result} source schedules across all three network types.`);
