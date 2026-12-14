@@ -55,9 +55,12 @@ const uploads=vm.runInContext(`
  bad("out of range",g=>g.edges.push([0,8]));
  bad("duplicate edge",g=>g.edges.push([1,0]));
  bad("not an object",g=>{for(const k of Object.keys(g))delete g[k];});
+ const keyed=JSON.parse(JSON.stringify(WITNESSES[8]));keyed.plans=Object.fromEntries(keyed.plans.map((p,i)=>[String(i),p]));if(!checkCertificate(keyed).graph)throw Error("Rejected plans keyed by origin");
+ bad("keyed plans with a gap",g=>{g.plans=Object.fromEntries(g.plans.slice(1).map((p,i)=>[String(i+1),p]));});
+ bad("no plans field",g=>{g.schedules=g.plans;delete g.plans;});
  return 1;})()`,context);
 const sample=JSON.parse(fs.readFileSync(new URL('./knodel-w4-20-certificate.json',import.meta.url),'utf8'));
 context.sample=sample;
 const sampleResult=vm.runInContext(`(()=>{const r=checkCertificate(sample);if(!r.graph||r.warnings.length)throw Error("Sample rejected");const g=r.graph;if(g.plans.some(p=>p.length!==target(g.n)))throw Error("Sample not optimal");return g.n+" vertices, "+g.edges.length+" edges";})()`,context);
-console.log(`Upload checker accepts all built-in certificates and the Knödel sample (${sampleResult}), and rejects 9 broken ones.`);
+console.log(`Upload checker accepts all built-in certificates and the Knödel sample (${sampleResult}), and accepts plans keyed by origin, and rejects 11 broken ones.`);
 console.log(`Verified ${Object.keys(witness).length} minimum graphs, ${Object.keys(witness).reduce((a,n)=>a+Number(n),0)} MBG source certificates, and ${result} source schedules across all three network types.`);

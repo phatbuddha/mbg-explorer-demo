@@ -87,11 +87,21 @@ function checkCertificate(raw){
   else if(inner.length>1)return{graph:null,errors:["The file holds "+inner.length+" graphs (keys "+Object.keys(raw).slice(0,8).join(", ")+(inner.length>8?", …":"")+"). Load one graph object at a time."],warnings};
  }
  if(!raw||typeof raw!=="object"||Array.isArray(raw))return{graph:null,errors:["Expected a JSON object with n, edges and plans."],warnings};
- const{n,edges,plans}=raw;
+ const{n,edges}=raw;let plans=raw.plans;
+ const describe=v=>v===null?"null":Array.isArray(v)?"an array of length "+v.length:typeof v==="object"?"an object with keys "+Object.keys(v).slice(0,6).map(k=>JSON.stringify(k)).join(", ")+(Object.keys(v).length>6?", …":""):typeof v;
+ if(plans===undefined){const keys=Object.keys(raw);return{graph:null,errors:['The file has no "plans" field. Its top-level keys are '+keys.map(k=>JSON.stringify(k)).join(", ")+'. Rename the schedules field to "plans".'],warnings};}
+ if(plans&&typeof plans==="object"&&!Array.isArray(plans)){
+  // Accept plans keyed by origin, e.g. {"0": [...], "1": [...]}.
+  const keys=Object.keys(plans);
+  if(keys.length&&keys.every(k=>/^\d+$/.test(k))){const arr=[];for(const k of keys)arr[Number(k)]=plans[k];
+   const missing=Array.from({length:Number.isInteger(n)?n:0},(_,i)=>i).filter(i=>arr[i]===undefined);
+   if(missing.length)return{graph:null,errors:['"plans" is keyed by origin but has no schedule for origin'+(missing.length>1?"s ":" ")+missing.slice(0,8).join(", ")+(missing.length>8?", …":"")+"."],warnings};
+   plans=arr;warnings.push('"plans" was an object keyed by origin; it was read as a list in origin order.');}
+ }
  if(!isInt(n)||n<1)return{graph:null,errors:["n must be a positive integer."],warnings};
  if(n>MAX_UPLOAD_N)return{graph:null,errors:["n = "+n+" is larger than this demo can draw (limit "+MAX_UPLOAD_N+")."],warnings};
  if(!Array.isArray(edges))return{graph:null,errors:["edges must be an array of [a, b] pairs."],warnings};
- if(!Array.isArray(plans))return{graph:null,errors:["plans must be an array with one schedule per origin."],warnings};
+ if(!Array.isArray(plans))return{graph:null,errors:['"plans" must be an array with one schedule per origin, but it is '+describe(plans)+'.'],warnings};
  const edgeSet=new Set(),clean=[];
  for(let i=0;i<edges.length;i++){const e=edges[i];
   if(!Array.isArray(e)||e.length!==2||!isInt(e[0])||!isInt(e[1])){if(fail("edges["+i+"] is not a pair of integers."))break;continue;}
